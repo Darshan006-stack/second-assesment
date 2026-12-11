@@ -1,64 +1,65 @@
-// Helper so the same pipeline works on Windows and Linux Jenkins agents
-def run(String cmd) {
-    if (isUnix()) { sh cmd } else { bat cmd }
-}
 
 pipeline {
     agent any
 
     tools {
-        maven 'Maven3'   // Manage Jenkins > Tools > Maven installations (name must match)
-        jdk   'JDK17'    // Manage Jenkins > Tools > JDK installations (name must match)
-    }
-
-    triggers {
-        pollSCM('H/2 * * * *')   // checks GitHub every ~2 minutes (works without a public webhook)
+        jdk 'JDK17'
+        maven 'Maven'
     }
 
     stages {
-        stage('Checkout') {
+
+        stage('GitHub Checkout') {
             steps {
                 checkout scm
+                echo 'Code downloaded from GitHub successfully'
             }
         }
 
-        stage('Build') {
+        stage('Compile') {
             steps {
-                run 'mvn -B clean compile'
+                bat 'mvn -B clean compile'
             }
         }
 
-        stage('Test') {
+        stage('JUnit Testing') {
             steps {
-                run 'mvn -B test'
+                bat 'mvn -B test'
             }
-            post {
-                always {
-                    junit 'target/surefire-reports/*.xml'
-                }
+        }
+
+        stage('Build Verification') {
+            steps {
+                bat 'mvn -B verify'
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                // 'SonarQube' = server name in Manage Jenkins > System > SonarQube servers
-                withSonarQubeEnv('SonarQube') {
-                    run 'mvn -B verify sonar:sonar'
-                }
-            }
-        }
-
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: false
+                withCredentials([
+                    string(
+                        credentialsId: 'sonar-token',
+                        variable: 'SONAR_TOKEN'
+                    )
+                ]) {
+                    bat 'mvn -B sonar:sonar -Dsonar.projectKey=second-assesment -Dsonar.host.url=http://localhost:9000 -Dsonar.token=%SONAR_TOKEN%'
                 }
             }
         }
     }
 
     post {
-        success { echo 'Pipeline finished: build, tests and SonarQube analysis OK.' }
-        failure { echo 'Pipeline failed - check the stage logs.' }
+        always {
+            junit testResults: 'target/surefire-reports/*.xml',
+                  allowEmptyResults: true
+        }
+
+        success {
+            echo 'CI PIPELINE EXECUTED SUCCESSFULLY!'
+        }
+
+        failure {
+            echo 'CI PIPELINE FAILED. CHECK CONSOLE OUTPUT.'
+        }
     }
 }
