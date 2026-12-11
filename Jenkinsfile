@@ -4,7 +4,7 @@ pipeline {
 
     tools {
         jdk 'JDK25'
-        maven 'maven3'
+        maven 'Maven'
     }
 
     options {
