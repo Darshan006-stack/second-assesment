@@ -1,10 +1,12 @@
+
 pipeline {
     agent any
 
     tools {
-    jdk 'JDK25'
-    maven 'Maven'
-}
+        jdk 'JDK25'
+        maven 'maven3'
+    }
+
     options {
         skipDefaultCheckout(true)
     }
@@ -45,22 +47,22 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-                echo 'Performing SonarQube code analysis...'
-
                 withSonarQubeEnv('SonarQube') {
-                    bat 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar -Dsonar.projectKey=second-assessment -Dsonar.projectName=second-assessment'
+                    withCredentials([
+                        string(
+                            credentialsId: 'sonar-token',
+                            variable: 'SONAR_TOKEN'
+                        )
+                    ]) {
+                        bat '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar ^
+                            -Dsonar.projectKey=second-assessment ^
+                            -Dsonar.projectName=second-assessment ^
+                            -Dsonar.token=%SONAR_TOKEN%
+                        '''
+                    }
                 }
             }
-        }
-    }
-
-    post {
-        success {
-            echo 'CI Pipeline completed successfully!'
-        }
-
-        failure {
-            echo 'CI Pipeline failed. Check console output.'
         }
     }
 }
