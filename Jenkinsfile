@@ -2,10 +2,9 @@ pipeline {
     agent any
 
     tools {
-        jdk 'JDK 25'
-        maven 'Maven-3.10'
-    }
-
+    jdk 'JDK25'
+    maven 'Maven'
+}
     options {
         skipDefaultCheckout(true)
     }
