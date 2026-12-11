@@ -1,66 +1,67 @@
-
 pipeline {
     agent any
 
     tools {
-        jdk 'JDK25'
-        maven 'Maven'
+        jdk 'JDK 25'
+        maven 'Maven-3.10'
+    }
+
+    options {
+        skipDefaultCheckout(true)
+    }
+
+    triggers {
+        pollSCM('H/5 * * * *')
     }
 
     stages {
 
-        stage('GitHub Checkout') {
+        stage('SCM Synchronization') {
             steps {
+                echo 'Pulling latest code from GitHub...'
                 checkout scm
-                echo 'Code downloaded from GitHub successfully'
             }
         }
 
-        stage('Compile') {
+        stage('Static Verification') {
             steps {
-                bat 'java -version'
-                bat 'mvn -B clean compile'
+                echo 'Validating Maven project...'
+                bat 'mvn validate'
             }
         }
 
-        stage('JUnit Testing') {
+        stage('Compilation & Automated Testing') {
             steps {
-                bat 'mvn -B test'
+                echo 'Building and testing calculator...'
+                bat 'mvn clean package'
             }
-        }
 
-        stage('Build Verification') {
-            steps {
-                bat 'mvn -B verify'
+            post {
+                always {
+                    echo 'Publishing Unit Test Results...'
+                    junit '**/target/surefire-reports/*.xml'
+                }
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'sonar-token',
-                        variable: 'SONAR_TOKEN'
-                    )
-                ]) {
-                    bat 'mvn -B sonar:sonar -Dsonar.projectKey=second-assesment -Dsonar.host.url=http://localhost:9000 -Dsonar.token=%SONAR_TOKEN%'
+                echo 'Performing SonarQube code analysis...'
+
+                withSonarQubeEnv('SonarQube') {
+                    bat 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar -Dsonar.projectKey=second-assessment -Dsonar.projectName=second-assessment'
                 }
             }
         }
     }
 
     post {
-        always {
-            junit testResults: 'target/surefire-reports/*.xml',
-                  allowEmptyResults: true
-        }
-
         success {
-            echo 'CI PIPELINE EXECUTED SUCCESSFULLY!'
+            echo 'CI Pipeline completed successfully!'
         }
 
         failure {
-            echo 'CI PIPELINE FAILED. CHECK CONSOLE OUTPUT.'
+            echo 'CI Pipeline failed. Check console output.'
         }
     }
 }
